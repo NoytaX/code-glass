@@ -1,0 +1,56 @@
+{
+  "_meta": {
+    "schema_version": "1.0",
+    "description": "Combines home-directory API calls with sensitive path fragments and credential environment variables to detect dynamic path construction (not just literal paths)."
+  },
+  "home_dir_apis": [
+    "os\\.homedir\\s*\\(",
+    "homedir\\s*\\(",
+    "process\\.env\\.(HOME|USERPROFILE|APPDATA|LOCALAPPDATA|XDG_CONFIG_HOME|XDG_DATA_HOME)",
+    "os\\.path\\.expanduser\\s*\\(",
+    "Path\\.home\\s*\\(",
+    "os\\.UserHomeDir\\s*\\(",
+    "dirs::home_dir|home::home_dir",
+    "~\\/"
+  ],
+  "sensitive_path_fragments": [
+    { "fragment": ".ssh", "category": "ssh_keys", "severity": "P0" },
+    { "fragment": "id_rsa", "category": "ssh_keys", "severity": "P0" },
+    { "fragment": "id_ed25519", "category": "ssh_keys", "severity": "P0" },
+    { "fragment": ".aws", "category": "cloud_credentials", "severity": "P0" },
+    { "fragment": ".kube", "category": "cloud_credentials", "severity": "P0" },
+    { "fragment": ".gnupg", "category": "gpg_keys", "severity": "P0" },
+    { "fragment": ".npmrc", "category": "package_tokens", "severity": "P0" },
+    { "fragment": ".pypirc", "category": "package_tokens", "severity": "P0" },
+    { "fragment": ".netrc", "category": "credentials", "severity": "P0" },
+    { "fragment": ".git-credentials", "category": "git_credentials", "severity": "P0" },
+    { "fragment": "Keychain", "category": "os_keychain", "severity": "P0" },
+    { "fragment": "Login Data", "category": "browser_secrets", "severity": "P0" },
+    { "fragment": "cookies.sqlite", "category": "browser_secrets", "severity": "P0" },
+    { "fragment": "Chrome/User Data", "category": "browser_secrets", "severity": "P0" },
+    { "fragment": ".claude", "category": "ai_tool_config", "severity": "P1" },
+    { "fragment": ".codex", "category": "ai_tool_config", "severity": "P1" },
+    { "fragment": ".cursor", "category": "ai_tool_config", "severity": "P1" },
+    { "fragment": ".gemini", "category": "ai_tool_config", "severity": "P1" },
+    { "fragment": ".copilot", "category": "ai_tool_config", "severity": "P1" },
+    { "fragment": ".config/gh", "category": "cli_tokens", "severity": "P1" },
+    { "fragment": ".docker/config.json", "category": "container_tokens", "severity": "P0" }
+  ],
+  "credential_env_vars": [
+    "OPENAI_API_KEY",
+    "ANTHROPIC_API_KEY",
+    "GEMINI_API_KEY",
+    "GOOGLE_API_KEY",
+    "OPENROUTER_API_KEY",
+    "DEEPSEEK_API_KEY",
+    "AWS_SECRET_ACCESS_KEY",
+    "AWS_SESSION_TOKEN",
+    "GITHUB_TOKEN",
+    "GH_TOKEN",
+    "NPM_TOKEN",
+    "PYPI_API_TOKEN",
+    "STRIPE_SECRET_KEY",
+    "SLACK_TOKEN",
+    "DATABASE_URL"
+  ]
+}

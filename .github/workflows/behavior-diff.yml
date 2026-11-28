@@ -1,0 +1,48 @@
+name: Code Glass Behavioral Diff
+
+on:
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  behavior-diff:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR head
+        uses: actions/checkout@v4
+        with:
+          path: head
+
+      - name: Checkout PR base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Code Glass Behavioral Diff
+        run: |
+          python3 head/scripts/diff_prescan.py \
+            --base-dir base \
+            --head-dir head \
+            --json-out diff.json \
+            --report-out diff_report.md
+          cat diff_report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fail on HIGH_RISK delta
+        run: |
+          python3 -c "
+          import json, sys
+          d = json.load(open('diff.json'))
+          floor = d['floor_transition']['delta_floor']
+          print('Delta floor:', floor)
+          if floor == 'HIGH_RISK':
+              sys.exit(1)
+          "
