@@ -100,10 +100,11 @@ python3 scripts/diff_prescan.py --fetch-meta /tmp/audit_diff/fetch_metadata.json
 
 ## 实测校准数据
 
-已在 **48 个真实开源项目**（40 个主流 npm/PyPI/Git 仓库覆盖 JS/TS、Python、Rust、C + 8 个随机抽样的小众 MCP/CLI/AI 仓库）及 20 项安全/对抗测试中完成校准：
-- **0 严重误报**：13 个纯本地库（含 5,134 文件的 `date-fns` 与 `zod`）及 9 个官方网络/AI SDK（`openai`、`@anthropic-ai/sdk`、`axios`、`httpx`、`@modelcontextprotocol/sdk`）零伪遥测、零伪 BYOK、零 `HIGH_RISK` 误报。
-- **遥测 100% 召回**：精准检出 `posthog-node`、`@astrojs/telemetry`、`@sentry/node`、`mixpanel`、`@segment/analytics-node`、`@scarf/scarf`、`pypi:sentry-sdk`、`pypi:posthog`（含裸域名与自建 `telemetry.*`）。
-- **纯 Python 高速扫描**：常规包 5~500 ms，2,000~5,000 文件的大型包仅需 2~4 秒。
+已完成 **100+ 真实开源项目**的大规模实测（含 100 项目并发基准集：52 个 npm 包 + 28 个 PyPI 包 + 20 个随机小众 GitHub 仓库，以及前期 48 个真实项目与 21 项安全/对抗测试）：
+- **100/100 全部跑通，0 崩溃、0 报错**：6 线程总耗时 75.9 秒（纯 Python 3 标准库，**中位扫描耗时 `p50 = 212 ms`**）。
+- **40 个纯本地库 `40/40 PASS`（误报率 `0.0%`）**：覆盖 25 npm + 15 PyPI 常用库（`lodash-es`、`chokidar`、`handlebars`、`jinja2`、`loguru`、`tqdm` 等），零误报遥测或风险。
+- **20 个合法网络 / 云 / AI SDK 极低噪音**：`18/20` 为 `PASS` 或 `INFO`（`got`、`undici`、`requests`、`aiohttp`、`stripe`、`@google/genai`、`boto3` 等）。
+- **高召回实战能力**：覆盖 PostHog / Sentry / Segment / Mixpanel / Amplitude / Datadog / Rollbar / Bugsnag / Statsig / LaunchDarkly / Scarf、无 `https://` 裸域名、一级自建 `telemetry.*` / `events.*` 端点，以及真实捕获的 GitHub Pages HTML `atob()` + `document.write()` 混淆木马诱饵。
 
 > **边界说明**：Code Glass 定位为静态行为透明度 X 光机，不构成正式安全背书。预编译原生二进制（`.a`/`.so`/`.node`/`.wasm`）及多层运行时动态混淆载荷需配合动态沙箱检测。
 

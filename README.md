@@ -100,10 +100,11 @@ Auditing untrusted repositories with an AI agent is itself a security boundary. 
 
 ## Empirical Calibration Summary
 
-Tested across **48 real open-source projects** (40 mainstream npm/PyPI/Git projects across JS/TS, Python, Rust, and C + 8 randomly sampled niche MCP/CLI/AI repos) plus 20 adversarial/unit security tests:
-- **Zero severe false positives** (`0` bogus `WARNING`/`HIGH_RISK`) across 13 pure local libraries (including 5,134-file `date-fns` and 840-file `zod`) and 9 official network/AI SDKs (`openai`, `@anthropic-ai/sdk`, `axios`, `httpx`, `@modelcontextprotocol/sdk`).
-- **100% telemetry recall** across known telemetry packages (`posthog-node`, `@astrojs/telemetry`, `@sentry/node`, `mixpanel`, `@segment/analytics-node`, `@scarf/scarf`, `pypi:sentry-sdk`, `pypi:posthog`), including bare hostnames and first-party `telemetry.*` endpoints.
-- **Fast pure-Python execution**: 5–500 ms for typical packages; 2–4 s for 2,000–5,000-file packages.
+Benchmarked across **100+ real open-source projects** (a 100-project concurrent suite of 52 npm packages, 28 PyPI packages, and 20 niche GitHub repos — plus 48 earlier real-world projects and 21 adversarial/unit tests):
+- **100/100 completed with 0 crashes** in 75.9 s (pure Python 3 stdlib; **p50 scan latency: 212 ms**).
+- **0.0% false positive rate (`40/40 PASS`)** across 40 clean local libraries (25 npm + 15 PyPI, including `lodash-es`, `chokidar`, `handlebars`, `jinja2`, `loguru`, `tqdm`).
+- **Low noise on legitimate network & AI SDKs**: `18/20 PASS or INFO` across official HTTP/cloud/AI SDKs (`got`, `undici`, `requests`, `aiohttp`, `stripe`, `@google/genai`, `boto3`, etc.), with `0` bogus telemetry alerts.
+- **High telemetry & lure recall**: catches PostHog, Sentry, Segment, Mixpanel, Amplitude, Datadog, Rollbar, Bugsnag, Statsig, LaunchDarkly, Scarf, first-party `telemetry.*` / `events.*` endpoints, bare hostnames without `https://`, and obfuscated HTML `atob()` + `document.write()` malware lures found in the wild.
 
 > **Honest scope note**: Code Glass is a static transparency X-ray, not a formal security certification. Compiled native binaries (`.a`/`.so`/`.node`/`.wasm`) and multi-layer runtime obfuscation require dynamic sandboxing.
 
