@@ -100,9 +100,9 @@ python3 scripts/diff_prescan.py --fetch-meta /tmp/audit_diff/fetch_metadata.json
 
 ## 实测校准数据
 
-已完成 **100+ 真实开源项目**的大规模实测（含 100 项目并发基准集：52 个 npm 包 + 28 个 PyPI 包 + 20 个随机小众 GitHub 仓库，以及前期 48 个真实项目与 21 项安全/对抗测试）：
-- **100/100 全部跑通，0 崩溃、0 报错**：6 线程总耗时 75.9 秒（纯 Python 3 标准库，**中位扫描耗时 `p50 = 212 ms`**）。
-- **40 个纯本地库 `40/40 PASS`（误报率 `0.0%`）**：覆盖 25 npm + 15 PyPI 常用库（`lodash-es`、`chokidar`、`handlebars`、`jinja2`、`loguru`、`tqdm` 等），零误报遥测或风险。
+已完成 **1,100+ 真实开源项目**的大规模实测（含 **1,000 个随机活跃 GitHub 仓库荒野压测** + **100 个分层 npm/PyPI/Git 基准集** + 21 项安全/对抗单元测试）：
+- **千仓荒野压测（1,000 仓库）**：**`999/1,000` 跑通（0 超时、0 脚本崩溃）**，累计审计 **`198,111` 个源码文件**（覆盖 TS / Python / Rust / Go / JS / HTML / Shell / C# / Swift，**中位耗时 `p50 = 819 ms`**）；一网打尽 **9 个同源活体 ClickFix 恶意诱饵仓库**（约占活跃结果 0.9%，均含每小时刷假 commit 机器人 + HTML 多段 Base64+XOR `document.write()` 加密载荷）以及 **39 个含遥测仓库（其中 12 个未在文档披露）**。
+- **40 个纯本地库 `40/40 PASS`（误报率 `0.0%`）**：覆盖 25 npm + 15 PyPI 常用库（`lodash-es`、`chokidar`、`handlebars`、`jinja2`、`loguru`、`tqdm` 等，百包基准中位耗时 `p50 = 212 ms`）。
 - **20 个合法网络 / 云 / AI SDK 极低噪音**：`18/20` 为 `PASS` 或 `INFO`（`got`、`undici`、`requests`、`aiohttp`、`stripe`、`@google/genai`、`boto3` 等）。
 - **高召回实战能力**：覆盖 PostHog / Sentry / Segment / Mixpanel / Amplitude / Datadog / Rollbar / Bugsnag / Statsig / LaunchDarkly / Scarf、无 `https://` 裸域名、一级自建 `telemetry.*` / `events.*` 端点，以及真实捕获的 GitHub Pages HTML `atob()` + `document.write()` 混淆木马诱饵。
 

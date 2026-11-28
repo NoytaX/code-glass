@@ -100,11 +100,11 @@ Auditing untrusted repositories with an AI agent is itself a security boundary. 
 
 ## Empirical Calibration Summary
 
-Benchmarked across **100+ real open-source projects** (a 100-project concurrent suite of 52 npm packages, 28 PyPI packages, and 20 niche GitHub repos — plus 48 earlier real-world projects and 21 adversarial/unit tests):
-- **100/100 completed with 0 crashes** in 75.9 s (pure Python 3 stdlib; **p50 scan latency: 212 ms**).
-- **0.0% false positive rate (`40/40 PASS`)** across 40 clean local libraries (25 npm + 15 PyPI, including `lodash-es`, `chokidar`, `handlebars`, `jinja2`, `loguru`, `tqdm`).
-- **Low noise on legitimate network & AI SDKs**: `18/20 PASS or INFO` across official HTTP/cloud/AI SDKs (`got`, `undici`, `requests`, `aiohttp`, `stripe`, `@google/genai`, `boto3`, etc.), with `0` bogus telemetry alerts.
-- **High telemetry & lure recall**: catches PostHog, Sentry, Segment, Mixpanel, Amplitude, Datadog, Rollbar, Bugsnag, Statsig, LaunchDarkly, Scarf, first-party `telemetry.*` / `events.*` endpoints, bare hostnames without `https://`, and obfuscated HTML `atob()` + `document.write()` malware lures found in the wild.
+Benchmarked across **1,100+ real open-source projects** (a **1,000-repo random GitHub scan** auditing `198,111` files + a **100-project structured npm/PyPI/Git suite** + 21 adversarial/unit tests):
+- **1,000-repo GitHub wild stress test**: **`999/1,000` scanned cleanly (`0` timeouts, `0` crashes)** across `198,111` files (TS, Python, Rust, Go, JS, HTML, Shell, C#, Swift; **p50 = 819 ms**). Caught **9 live ClickFix malware lure repos** hiding multi-part Base64+XOR `document.write()` droppers + hourly fake-commit SEO bots (~0.9% of active results), and **39 telemetry repos (12 undisclosed in docs)**.
+- **0.0% false positive rate (`40/40 PASS`)** across 40 clean local npm & PyPI libraries (`lodash-es`, `chokidar`, `handlebars`, `jinja2`, `loguru`, `tqdm`, etc.; **p50 = 212 ms** on the 100-package suite).
+- **Low noise on legitimate network & AI SDKs**: `18/20 PASS or INFO` across official HTTP/cloud/AI SDKs (`got`, `undici`, `requests`, `aiohttp`, `stripe`, `@google/genai`, `boto3`, etc.).
+- **High telemetry & lure recall**: catches PostHog, Sentry, Segment, Mixpanel, Amplitude, Datadog, Rollbar, Bugsnag, Statsig, LaunchDarkly, Scarf, first-party `telemetry.*` / `events.*` endpoints, bare hostnames without `https://`, and obfuscated HTML `atob()` + `document.write()` malware lures.
 
 > **Honest scope note**: Code Glass is a static transparency X-ray, not a formal security certification. Compiled native binaries (`.a`/`.so`/`.node`/`.wasm`) and multi-layer runtime obfuscation require dynamic sandboxing.
 
