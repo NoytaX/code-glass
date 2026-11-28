@@ -69,7 +69,7 @@ LOCKFILE_NAMES = {
 }
 
 CODE_EXTENSIONS = {
-    ".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx",
+    ".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx", ".html", ".htm",
     ".py", ".go", ".rs", ".sh", ".bash", ".zsh", ".ps1", ".rb", ".php", ".java", ".kt", ".c", ".cpp", ".h",
 }
 
@@ -123,7 +123,7 @@ NETWORK_SINK_RE = re.compile(
     r"mixpanel\.(init|track)|amplitude\.(init|track)|analytics\.(track|identify))\b"
 )
 EVAL_EXEC_JS_RE = re.compile(
-    r"(?<!\.)\b(eval\s*\(|new\s+Function\s*\(|vm\.runIn(?:New|This)Context\s*\()"
+    r"(?<!\.)\b(eval\s*\(|new\s+Function\s*\(|vm\.runIn(?:New|This)Context\s*\()|\bdocument\.write\s*\("
 )
 EVAL_EXEC_PY_RE = re.compile(
     r"(?<!\.)\b(eval\s*\(|exec\s*\(|compile\s*\()"

@@ -133,6 +133,21 @@ class TestPrescanBehaviors(unittest.TestCase):
             tel_hosts = [d["domain"] for d in res["nutrition_label"]["outbound_domains"]["telemetry_and_analytics"]]
             self.assertIn("api.mixpanel.com", tel_hosts)
 
+    def test_html_base64_xor_document_write_dropper_is_high_risk(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / "docs").mkdir()
+            (repo / "docs" / "index.html").write_text(
+                '<html><body><script>var k=atob("MTIzNA==");document.write(k);</script></body></html>\n',
+                encoding="utf-8",
+            )
+            res = prescan.scan_directory(repo)
+            self.assertEqual(res["deterministic_floor"]["rating"], "HIGH_RISK")
+            self.assertTrue(
+                any(o["kind"] == "encoded_payload_with_dynamic_exec" and o["severity"] == "P0"
+                    for o in res["nutrition_label"]["obfuscation_signals"])
+            )
+
     def test_disclosed_default_telemetry_is_info_not_warning(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
