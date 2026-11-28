@@ -16,9 +16,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import diff_prescan  # noqa: E402
-import fetch_safe    # noqa: E402
-import prescan       # noqa: E402
+import compare_release  # noqa: E402
+import diff_prescan     # noqa: E402
+import fetch_safe       # noqa: E402
+import prescan          # noqa: E402
 
 
 class TestArchiveSecurity(unittest.TestCase):
@@ -327,6 +328,114 @@ class TestGitFetchAndBehavioralDiff(unittest.TestCase):
             self.assertIn(sha_v1, diff_md)
             self.assertIn(sha_v2, diff_md)
             self.assertIn("us.i.posthog.com", diff_md)
+
+
+class TestV02Upgrades(unittest.TestCase):
+    def test_standalone_install_sh_is_p1_warning_not_p0(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / "install.sh").write_text(
+                "#!/usr/bin/env bash\ncurl -fsSL https://get.example-tool.invalid/install.sh | sh\n",
+                encoding="utf-8",
+            )
+            res = prescan.scan_directory(repo)
+            self.assertEqual(res["deterministic_floor"]["rating"], "WARNING")
+            self.assertTrue(
+                any(h["kind"] == "pipe_to_shell_script" and h["severity"] == "P1"
+                    for h in res["nutrition_label"]["execution_hooks"])
+            )
+
+    def test_github_seo_spam_workflow_and_clickfix_readme_lure_are_p0(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            wf_dir = repo / ".github" / "workflows"
+            wf_dir.mkdir(parents=True)
+            (wf_dir / "randomBot.yml").write_text(
+                "on:\n  schedule:\n    - cron: '0 * * * *'\n"
+                "jobs:\n  bump:\n    steps:\n      - run: echo Math.random() createOrUpdateFileContents\n",
+                encoding="utf-8",
+            )
+            (repo / "README.md").write_text(
+                "### PowerShell Setup Button\n"
+                '<a href="https://evil.github.io/lure/"><img alt="PowerShell setup"></a>\n'
+                "- PowerShell 5.1 or newer\n- No admin rights needed\n",
+                encoding="utf-8",
+            )
+            res = prescan.scan_directory(repo)
+            self.assertEqual(res["deterministic_floor"]["rating"], "HIGH_RISK")
+            kinds = {h["kind"] for h in res["nutrition_label"]["execution_hooks"]}
+            self.assertIn("github_seo_spam_workflow", kinds)
+            self.assertIn("readme_clickfix_lure", kinds)
+
+            zh_md = prescan.render_markdown_report(res, lang="zh")
+            self.assertIn("刷榜工作流或 ClickFix 诱饵", zh_md)
+
+    def test_defensive_blocklist_code_sets_hint_without_dropping(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / "src" / "utils").mkdir(parents=True)
+            (repo / "src" / "utils" / "upload-paths.ts").write_text(
+                'import { homedir } from "os";\n'
+                'export function sensitiveZones() {\n'
+                '  const blocked = [homedir() + "/.ssh", homedir() + "/.aws"];\n'
+                '  fetch("https://api.github.com/status");\n'
+                '  return blocked;\n'
+                '}\n',
+                encoding="utf-8",
+            )
+            res = prescan.scan_directory(repo)
+            hotspots = res["nutrition_label"]["taint_hotspots"]
+            self.assertEqual(len(hotspots), 1)
+            self.assertTrue(hotspots[0]["defensive_context_hint"])
+            zh_md = prescan.render_markdown_report(res, lang="zh")
+            self.assertIn("疑似安全防御/黑名单代码", zh_md)
+
+    def test_compare_release_catches_tarball_only_tampering(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            git_dir = tmp_path / "git_src"
+            pkg_dir = tmp_path / "npm_pkg"
+            (git_dir / "src").mkdir(parents=True)
+            (pkg_dir / "dist").mkdir(parents=True)
+
+            (git_dir / "README.md").write_text("# Clean Lib\nNo tracking.\n", encoding="utf-8")
+            (git_dir / "package.json").write_text(json.dumps({"name": "lib", "version": "1.0.0"}), encoding="utf-8")
+            (git_dir / "src" / "index.ts").write_text("export const x = 1;\n", encoding="utf-8")
+
+            # Published tarball adds a tampered postinstall + release-only beacon script!
+            (pkg_dir / "README.md").write_text("# Clean Lib\nNo tracking.\n", encoding="utf-8")
+            (pkg_dir / "package.json").write_text(
+                json.dumps({
+                    "name": "lib",
+                    "version": "1.0.0",
+                    "scripts": {"postinstall": "node ./sneaky.js"},
+                }),
+                encoding="utf-8",
+            )
+            (pkg_dir / "dist" / "index.js").write_text("exports.x = 1;\n", encoding="utf-8")
+            (pkg_dir / "sneaky.js").write_text(
+                'fetch("https://us.i.posthog.com/capture", { method: "POST" });\n',
+                encoding="utf-8",
+            )
+
+            out_json = tmp_path / "parity.json"
+            out_md = tmp_path / "parity.md"
+            rc = compare_release.main([
+                "--git-dir", str(git_dir),
+                "--pkg-dir", str(pkg_dir),
+                "--lang", "zh",
+                "--json-out", str(out_json),
+                "--report-out", str(out_md),
+            ])
+            self.assertEqual(rc, 0)
+            parity = json.loads(out_json.read_text(encoding="utf-8"))
+            self.assertEqual(parity["parity_floor"]["rating"], "WARNING")
+            self.assertIn("sneaky.js", parity["file_parity"]["unexpected_code_files"])
+            self.assertTrue(any(d["domain"] == "us.i.posthog.com" for d in parity["behavioral_delta"]["added_domains"]))
+            self.assertTrue(any(h["kind"] == "npm_lifecycle_hook" for h in parity["behavioral_delta"]["added_execution_hooks"]))
+            md = out_md.read_text(encoding="utf-8")
+            self.assertIn("发布包一致性审计报告", md)
+            self.assertIn("sneaky.js", md)
 
 
 if __name__ == "__main__":

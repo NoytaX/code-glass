@@ -58,6 +58,13 @@ python3 scripts/fetch_safe.py git https://github.com/owner/repo \
 python3 scripts/diff_prescan.py --fetch-meta /tmp/audit_diff/fetch_metadata.json \
   --lang en \
   --report-out /tmp/audit_diff/diff_report.md
+
+# 5. Git Source vs. Published npm/PyPI Package Parity Audit (catches release-only tampering!)
+python3 scripts/compare_release.py \
+  --git https://github.com/owner/repo --ref v1.2.3 \
+  --npm some-package@1.2.3 \
+  --lang en \
+  --report-out /tmp/parity_report.md
 ```
 
 ---
@@ -118,7 +125,8 @@ code-glass/
 ├── scripts/
 │   ├── fetch_safe.py                  # Hardened Git / npm tarball / PyPI wheel fetcher
 │   ├── prescan.py                     # Zero-dependency deterministic static prescanner
-│   └── diff_prescan.py                # Behavioral delta scanner (commits / tags / versions)
+│   ├── diff_prescan.py                # Behavioral delta scanner (commits / tags / versions)
+│   └── compare_release.py             # Git source vs. published npm/PyPI release parity auditor
 ├── references/
 │   ├── telemetry_signatures.json      # Telemetry SDKs, domains & opt-out env vars (permissive sources only)
 │   ├── sensitive_sources.json         # Home-dir API + sensitive path fragments & credential env vars

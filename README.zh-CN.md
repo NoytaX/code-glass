@@ -58,6 +58,13 @@ python3 scripts/fetch_safe.py git https://github.com/owner/repo \
 python3 scripts/diff_prescan.py --fetch-meta /tmp/audit_diff/fetch_metadata.json \
   --lang zh \
   --report-out /tmp/audit_diff/diff_report.md
+
+# 5. Git 源码 vs npm/PyPI 发布包一致性审计（防 xz-utils 式发布期夹带私货！）
+python3 scripts/compare_release.py \
+  --git https://github.com/owner/repo --ref v1.2.3 \
+  --npm some-package@1.2.3 \
+  --lang zh \
+  --report-out /tmp/parity_report.md
 ```
 
 ---

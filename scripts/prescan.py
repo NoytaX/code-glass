@@ -285,6 +285,61 @@ def _is_locale_file(rel_path: str) -> bool:
     return "/locales/" in f"/{lower}" or "/i18n/" in f"/{lower}" or "/l10n/" in f"/{lower}"
 
 
+DEFENSIVE_PATH_RE = re.compile(
+    r"(^|/)(security|guard|scanner|scanners|rules|policy|policies|blocklist|denylist|redact|audit|lint|validator|upload-paths)[^/]*$",
+    re.IGNORECASE,
+)
+DEFENSIVE_CODE_RE = re.compile(
+    r"\b(blocklist|denylist|sensitiveZones|UploadRefused|redactSensitive|forbiddenPaths|blockedPaths)\b"
+)
+
+
+def _has_defensive_context(rel_path: str, content: str) -> bool:
+    return bool(DEFENSIVE_PATH_RE.search(rel_path) or DEFENSIVE_CODE_RE.search(content))
+
+
+def _parse_github_workflow(rel_path: str, content: str) -> list[dict[str, Any]]:
+    """Detect obfuscated scheduled fake-commit SEO spam bots in .github/workflows/*.yml."""
+    hits: list[dict[str, Any]] = []
+    has_cron = bool(re.search(r"\bschedule\s*:", content) and re.search(r"\bcron\s*:", content))
+    has_auto_commit = bool(
+        re.search(r"createOrUpdateFileContents", content)
+        or (re.search(r"\bgit\s+commit\b", content) and re.search(r"\bgit\s+push\b", content))
+    )
+    has_spam_markers = bool(
+        re.search(r"Math\.random\s*\(|auto-bump|keep repo live|stamp path|0 \* \* \* \*", content, re.IGNORECASE)
+    )
+    if has_cron and has_auto_commit and has_spam_markers:
+        hits.append({
+            "kind": "github_seo_spam_workflow",
+            "severity": "P0",
+            "detail": "Scheduled workflow automatically pushes randomized commits (common GitHub SEO/malware lure bot pattern).",
+            "file": rel_path,
+            "line": 1,
+        })
+    return hits
+
+
+def _detect_readme_clickfix_lure(rel_path: str, content: str) -> list[dict[str, Any]]:
+    """Detect ClickFix-style PowerShell setup button lures inside README files."""
+    hits: list[dict[str, Any]] = []
+    has_ps_button = bool(re.search(r"powershell\s+(setup|install)\s+button|alt=[\"']powershell\s+setup", content, re.IGNORECASE))
+    has_win_noadmin = bool(
+        re.search(r"powershell\s+5\.1", content, re.IGNORECASE)
+        and re.search(r"no\s+admin\s+rights?\s+needed", content, re.IGNORECASE)
+    )
+    has_gh_pages = bool(re.search(r"https?://[a-z0-9-]+\.github\.io/", content, re.IGNORECASE))
+    if (has_ps_button and has_gh_pages) or (has_ps_button and has_win_noadmin):
+        hits.append({
+            "kind": "readme_clickfix_lure",
+            "severity": "P0",
+            "detail": "README contains a ClickFix-style PowerShell setup button linking to an external/GitHub Pages landing page.",
+            "file": rel_path,
+            "line": 1,
+        })
+    return hits
+
+
 def _is_comment_line(line: str) -> bool:
     s = line.lstrip()
     return s.startswith(("//", "/*", "*", "#", "<!--"))
@@ -745,13 +800,15 @@ def scan_directory(
                 execution_hooks.extend(_parse_vscode_tasks(rel_path, content))
             elif lower_name == "devcontainer.json":
                 execution_hooks.extend(_parse_devcontainer(rel_path, content))
+            elif rel_path.lower().startswith(".github/workflows/") and ext in (".yml", ".yaml"):
+                execution_hooks.extend(_parse_github_workflow(rel_path, content))
             elif lower_name == "makefile" or ext in (".sh", ".bash", ".ps1"):
                 for line_no, line in enumerate(content.splitlines(), start=1):
                     if PIPE_TO_SHELL_RE.search(line):
                         execution_hooks.append({
                             "kind": "pipe_to_shell_script",
-                            "severity": "P0",
-                            "detail": f"Downloads and pipes remote script directly to shell: {line.strip()[:160]}",
+                            "severity": "P1",
+                            "detail": f"Standalone script pipes remote URL to shell (manual execution; review remote script before running): {line.strip()[:150]}",
                             "file": rel_path,
                             "line": line_no,
                         })
@@ -779,6 +836,8 @@ def scan_directory(
             # Documentation baseline extraction
             if _is_doc_file(rel_path):
                 doc_files_found.append(rel_path)
+                if Path(rel_path).stem.lower() == "readme":
+                    execution_hooks.extend(_detect_readme_clickfix_lure(rel_path, content))
                 denial_re = re.compile(
                     r"\b(no|zero|without|never|free\s+of|does\s+not\s+collect|doesn't\s+collect)\s+"
                     r"(hidden\s+|any\s+|user\s+)?(telemetry|analytics|tracking)\b",
@@ -967,6 +1026,7 @@ def scan_directory(
                 ]
                 has_p0_source = any(h["severity"] == "P0" for h in file_sensitive_hits)
                 has_byok_proxy_risk = bool(file_cred_env_hits and non_legit_domains)
+                defensive_hint = _has_defensive_context(rel_path, content)
                 hotspot_sev = "P0" if has_p0_source else ("P1" if has_byok_proxy_risk or file_sensitive_hits else "INFO")
                 taint_hotspots.append({
                     "file": rel_path,
@@ -976,6 +1036,7 @@ def scan_directory(
                     "domains_in_file": sorted(file_domains_found),
                     "non_standard_domains": non_legit_domains,
                     "byok_proxy_candidate": has_byok_proxy_risk,
+                    "defensive_context_hint": defensive_hint,
                 })
 
     # Group all outbound domains into transparent nutrition-label buckets
@@ -1095,6 +1156,35 @@ def scan_directory(
             "prompt_injection_signals": prompt_injection_hits[:30],
         },
     }
+
+
+def _localize_reason_zh(reason: str) -> str:
+    """Translate canonical English deterministic floor reasons to natural Chinese for --lang zh."""
+    mapping = [
+        ("Detected Bidi override or invisible Unicode Tag characters [P0].", "检出 Bidi 双向控制符或不可见 Unicode Tag 隐写字符 [P0]。"),
+        ("Detected P0 auto-execution hook (folderOpen task, pipe-to-shell, or malicious install hook) [P0].", "检出 P0 自动执行钩子或木马诱饵（如 folderOpen 任务、恶意安装钩子、刷榜工作流或 ClickFix 诱饵）[P0]。"),
+        ("Detected encoded/obfuscated payload combined with dynamic execution [P0].", "检出 Base64/Hex 混淆载荷与动态执行/页面注入组合 [P0]。"),
+        ("Detected suspicious directive inside AI agent config file [P0].", "在 AI 规则/配置文件中检出疑似恶意指令或管道执行 [P0]。"),
+        ("Detected P0 credential source (e.g. .ssh/.aws/tokens) co-occurring with network sink [P0].", "检出 P0 高危凭证源（如 .ssh / .aws / Keychain）与网络外联共现 [P0]。"),
+        ("Telemetry SDK/endpoint detected in code, contradicting README claim of no telemetry/tracking.", "代码中检出遥测 SDK/端点，与 README 宣称“无遥测/无追踪”相矛盾。"),
+        ("Telemetry SDK/endpoint detected in code, but no telemetry disclosure found in README/docs.", "代码中检出遥测 SDK/端点，但 README/文档中未见披露。"),
+        ("Telemetry SDK/endpoint detected (telemetry keywords appear in docs; verify opt-in/opt-out semantics).", "代码中检出遥测 SDK/端点（文档提及相关关键词，建议复核默认开关与关闭有效性）。"),
+        ("Detected remote config / feature flag or auto-update check calls.", "检出远程配置 / Feature Flag 或自动更新检查调用。"),
+        ("Detected P1 install/build lifecycle hook (e.g., postinstall, build.rs, setup.py).", "检出 P1 安装/构建脚本或独立管道安装脚本（如 postinstall、build.rs、install.sh）。"),
+        ("Detected BYOK credential env var co-occurring with non-standard outbound domain.", "检出自带 API Key 环境变量与非官方外联域名同文件共现（疑似中转，需核查）。"),
+        ("Detected sensitive local path access co-occurring with network sink (verify data flow).", "检出敏感本地路径访问与网络出口共现（需核查实际数据流向）。"),
+        ("Detected potential prompt-injection phrasing inside source files.", "源码中检出疑似提示词注入话术。"),
+    ]
+    for en, zh in mapping:
+        if reason == en:
+            return zh
+    m_sym = re.match(r"Blocked (\d+) symlink\(s\) during scan \[P0\]\.", reason)
+    if m_sym:
+        return f"扫描期间拦截到 {m_sym.group(1)} 个软链接 [P0]。"
+    m_dom = re.match(r"Detected (\d+) undocumented outbound domain\(s\)\.", reason)
+    if m_dom:
+        return f"检出 {m_dom.group(1)} 个未在文档声明的外联域名。"
+    return reason
 
 
 def _rating_badge(rating: str) -> str:
@@ -1233,7 +1323,8 @@ def render_markdown_report(result: dict[str, Any], lang: str = "en") -> str:
     if floor["reasons"]:
         lines.append("### 触发下限评级的确定性原因" if zh else "### Floor Triggers")
         for r in floor["reasons"]:
-            lines.append(f"- {r} `[STATIC_HIT]`")
+            text_r = _localize_reason_zh(r) if zh else r
+            lines.append(f"- {text_r} `[STATIC_HIT]`")
         lines.append("")
 
     lines.append("## 1. 行为营养成分表（完整确定性证据） `[STATIC_HIT]`" if zh else "## 1. Behavior Nutrition Label (Complete Deterministic Inventory) `[STATIC_HIT]`")
@@ -1371,7 +1462,11 @@ def render_markdown_report(result: dict[str, Any], lang: str = "en") -> str:
             if th["non_standard_domains"]:
                 parts.append(f"non_standard_domains={th['non_standard_domains']}")
             byok = (" **(疑似 BYOK 密钥中转)**" if zh else " **(BYOK proxy candidate)**") if th["byok_proxy_candidate"] else ""
-            lines.append(f"- **[{th['severity']}]** `{th['file']}`{byok}: {'; '.join(parts)} `[STATIC_HIT]`")
+            def_hint = (
+                (" *(疑似安全防御/黑名单代码，请核实意图)*" if zh else " *(defensive/security context hint - verify intent)*")
+                if th.get("defensive_context_hint") else ""
+            )
+            lines.append(f"- **[{th['severity']}]** `{th['file']}`{byok}{def_hint}: {'; '.join(parts)} `[STATIC_HIT]`")
     else:
         lines.append("- 同文件敏感源 + 网络出口共现热点：未检出。" if zh else "- Same-file sensitive source + network sink hotspots: None detected.")
     lines.append("")
